@@ -1,50 +1,82 @@
-# Welcome to your Expo app 👋
+# Subscription Configuration Form
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A React Native (Expo) form with complex cross-field validation built with `react-hook-form` + Zod v4.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run
 
 ```bash
-npm run reset-project
+npm install
+npx expo start        # scan QR with Expo Go, or press i/a for simulator
+npm test              # run 49 schema boundary tests
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Design Notes
 
-## Learn more
+### Dependency graph
 
-To learn more about developing your project with Expo, look at the following resources:
+```
+tier ──┬──→ seatCount (min/max)
+       └──→ addOnIds  (allowed pool, count cap)  [monthly only]
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+billingCycle ──┬──→ seatCount (different ranges per cycle)
+               └──→ addOnIds  (monthly: restricted pool; annual: unrestricted)
 
-## Join the community
+promoCode ────────→ seatCount.max + 10  (only when format matches /^[A-Z]{2}\d{4}$/)
+```
 
-Join our community of developers creating universal apps.
+### Single Zod schema — one `.superRefine()` pass
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+All cross-field rules live in one `superRefine` callback that receives the full object. The promo-code validity flag is computed once and reused for both the promo-code path error and the `seatCount` upper bound — no duplication, no redundant passes.
+
+### Re-render isolation via `useWatch` at leaf level
+
+The `FormProvider` parent never calls `watch()` — it does not re-render on field changes. Each child subscribes only to the fields it needs:
+
+| Component | Watched fields | Re-renders when |
+|---|---|---|
+| `TierSelector` | — (via `useController`) | tier changes |
+| `BillingCycleSelector` | — (via `useController`) | billingCycle changes |
+| `SeatCountInput` | `tier`, `billingCycle`, `promoCode` | constraints or promo changes |
+| `AddOnSelector` | `tier`, `billingCycle` | tier or cycle changes |
+| `PromoCodeInput` | — (via `useController`) | promoCode changes |
+
+Changing `seatCount` does not trigger any sibling re-render.
+
+### Cascading resets without parent re-renders
+
+When `tier` or `billingCycle` change, child components self-correct via `useEffect` + `setValue`:
+
+- `SeatCountInput` clamps the current value to the new `[min, max]` window.
+- `AddOnSelector` strips add-ons that are no longer in the allowed pool.
+
+Both call `setValue(..., { shouldValidate: true })` so errors update immediately.
+
+### Annual billing unlocks all add-ons
+
+For `billingCycle === 'annual'` the add-on block in `superRefine` is skipped entirely — no pool check, no count cap. The cascade `useEffect` in `AddOnSelector` also early-returns for annual.
+
+### `z.coerce.number()` for TextInput → number coercion
+
+`TextInput` always yields strings. Using `z.coerce.number()` handles the string→number cast at the schema boundary, keeping the form value typed as `number` everywhere.
+
+### `React.memo` + `displayName` on all leaf components
+
+Every field component is wrapped in `memo()` to prevent re-renders triggered by any future parent state change outside of react-hook-form's internal subscription system.
+
+### Seat count ranges
+
+| Tier | Monthly | Annual |
+|---|---|---|
+| basic | 1–10 | 5–24 |
+| pro | 1–50 | 25–99 |
+| enterprise | 1–500 | 100–1000 |
+
+Annual ranges are intentionally non-overlapping between tiers.
+
+### Add-on monthly constraints
+
+| Tier | Allowed IDs | Max |
+|---|---|---|
+| basic | addon_001, addon_002 | 1 |
+| pro | addon_001–addon_004 | 2 |
+| enterprise | all 5 | 5 |
