@@ -7,7 +7,7 @@ import {
   SEAT_CONSTRAINTS,
   type BillingCycle,
   type Tier,
-} from '../constants/formConfig';
+} from './config';
 
 export const subscriptionSchema = z
   .object({
@@ -33,7 +33,7 @@ export const subscriptionSchema = z
     }
 
     // ── 2. seatCount — depends on tier + billingCycle + promoCode ────────────
-    const constraints = SEAT_CONSTRAINTS[tier as Tier][billingCycle as BillingCycle];
+    const constraints = SEAT_CONSTRAINTS[tier][billingCycle];
     const effectiveMax = constraints.max + (hasValidPromo ? PROMO_SEAT_BONUS : 0);
 
     if (isNaN(seatCount)) {
@@ -67,9 +67,9 @@ export const subscriptionSchema = z
     }
 
     // ── 4. addOnIds — per-tier constraints (same for monthly and annual) ──────
-    const mc = MONTHLY_ADDON_CONSTRAINTS[tier as Tier];
+    const mc = MONTHLY_ADDON_CONSTRAINTS[tier];
 
-    const disallowed = addOnIds.filter((id) => !mc.allowedIds.includes(id as AddonId));
+    const disallowed = addOnIds.filter((id) => !mc.allowedIds.includes(id));
     if (disallowed.length > 0) {
       ctx.addIssue({
         code: "custom",
@@ -91,4 +91,3 @@ export type SubscriptionFormData = z.infer<typeof subscriptionSchema>;
 
 // Re-exported so components can compute effective constraints without re-importing
 export type { BillingCycle, Tier };
-type AddonId = (typeof ALL_ADDON_IDS)[number];

@@ -1,3 +1,3 @@
-import SubscriptionForm from '../src/components/SubscriptionForm';
+import SubscriptionScreen from '../src/screens/SubscriptionScreen';
 
-export default SubscriptionForm;
+export default SubscriptionScreen;

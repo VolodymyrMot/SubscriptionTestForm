@@ -41,6 +41,11 @@ export const ADDON_LABELS: Record<AddonId, string> = {
   addon_005: 'Dedicated Account Manager',
 };
 
+export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
+  monthly: 'Monthly',
+  annual: 'Annual  ·  Save 20%',
+};
+
 export const TIER_LABELS: Record<Tier, string> = {
   basic: 'Basic',
   pro: 'Pro',

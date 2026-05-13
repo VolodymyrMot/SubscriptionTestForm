@@ -1,11 +1,12 @@
-import { subscriptionSchema } from '../src/schema/subscriptionSchema';
+import type { AddonId, Tier } from '../src/features/subscription/config';
+import { subscriptionSchema } from '../src/features/subscription/schema';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 type Input = Parameters<typeof subscriptionSchema.safeParse>[0];
 
 // Exactly satisfies each tier's allowedIds + maxCount constraints
-const VALID_ADDONS: Record<'basic' | 'pro' | 'enterprise', any[]> = {
+const VALID_ADDONS: Record<Tier, AddonId[]> = {
   basic:      ['addon_001'],
   pro:        ['addon_001', 'addon_002'],
   enterprise: ['addon_001', 'addon_002', 'addon_003', 'addon_004', 'addon_005'],
@@ -131,19 +132,19 @@ describe('promoCode', () => {
 
 describe('addOnIds — basic (allowedIds=[001,002], maxCount=1)', () => {
   test.each(['monthly', 'annual'] as const)('basic %s: exactly 1 add-on required', (billingCycle) => {
-    expect(ok({ billingCycle, addOnIds: ['addon_001'] as any[] }).success).toBe(true);
+    expect(ok({ billingCycle, addOnIds: ['addon_001'] as AddonId[] }).success).toBe(true);
   });
 
   test.each(['monthly', 'annual'] as const)('basic %s: 0 add-ons rejected', (billingCycle) => {
-    expect(err({ billingCycle, addOnIds: [] as any[] }).addOnIds).toBeDefined();
+    expect(err({ billingCycle, addOnIds: [] as AddonId[] }).addOnIds).toBeDefined();
   });
 
   test.each(['monthly', 'annual'] as const)('basic %s: 2 add-ons rejected (maxCount=1)', (billingCycle) => {
-    expect(err({ billingCycle, addOnIds: ['addon_001', 'addon_002'] as any[] }).addOnIds).toBeDefined();
+    expect(err({ billingCycle, addOnIds: ['addon_001', 'addon_002'] as AddonId[] }).addOnIds).toBeDefined();
   });
 
   test.each(['monthly', 'annual'] as const)('basic %s: addon_003 not in allowedIds', (billingCycle) => {
-    expect(err({ billingCycle, addOnIds: ['addon_003'] as any[] }).addOnIds).toBeDefined();
+    expect(err({ billingCycle, addOnIds: ['addon_003'] as AddonId[] }).addOnIds).toBeDefined();
   });
 });
 
@@ -153,7 +154,7 @@ describe('addOnIds — pro (allowedIds=[001–004], maxCount=2)', () => {
     ['annual',  21],
   ] as const)('pro %s: exactly 2 allowed add-ons OK', (billingCycle, seatCount) => {
     expect(
-      ok({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_003'] as any[] }).success,
+      ok({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_003'] as AddonId[] }).success,
     ).toBe(true);
   });
 
@@ -162,7 +163,7 @@ describe('addOnIds — pro (allowedIds=[001–004], maxCount=2)', () => {
     ['annual',  21],
   ] as const)('pro %s: 1 add-on rejected (maxCount=2)', (billingCycle, seatCount) => {
     expect(
-      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001'] as any[] }).addOnIds,
+      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001'] as AddonId[] }).addOnIds,
     ).toBeDefined();
   });
 
@@ -171,7 +172,7 @@ describe('addOnIds — pro (allowedIds=[001–004], maxCount=2)', () => {
     ['annual',  21],
   ] as const)('pro %s: 3 add-ons rejected (maxCount=2)', (billingCycle, seatCount) => {
     expect(
-      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_002', 'addon_003'] as any[] }).addOnIds,
+      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_002', 'addon_003'] as AddonId[] }).addOnIds,
     ).toBeDefined();
   });
 
@@ -180,7 +181,7 @@ describe('addOnIds — pro (allowedIds=[001–004], maxCount=2)', () => {
     ['annual',  21],
   ] as const)('pro %s: addon_005 not in allowedIds', (billingCycle, seatCount) => {
     expect(
-      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_004', 'addon_005'] as any[] }).addOnIds,
+      err({ tier: 'pro', billingCycle, seatCount, addOnIds: ['addon_004', 'addon_005'] as AddonId[] }).addOnIds,
     ).toBeDefined();
   });
 });
@@ -200,7 +201,7 @@ describe('addOnIds — enterprise (all IDs allowed, maxCount=5)', () => {
     ['annual',  101],
   ] as const)('enterprise %s: 4 add-ons rejected (maxCount=5)', (billingCycle, seatCount) => {
     expect(
-      err({ tier: 'enterprise', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_002', 'addon_003', 'addon_004'] as any[] }).addOnIds,
+      err({ tier: 'enterprise', billingCycle, seatCount, addOnIds: ['addon_001', 'addon_002', 'addon_003', 'addon_004'] as AddonId[] }).addOnIds,
     ).toBeDefined();
   });
 });
@@ -210,7 +211,7 @@ describe('addOnIds — enterprise (all IDs allowed, maxCount=5)', () => {
 describe('addOnIds — duplicates', () => {
   test('duplicate IDs are rejected', () => {
     expect(
-      err({ tier: 'pro', seatCount: 21, addOnIds: ['addon_001', 'addon_001'] as any[] }).addOnIds,
+      err({ tier: 'pro', seatCount: 21, addOnIds: ['addon_001', 'addon_001'] as AddonId[] }).addOnIds,
     ).toBeDefined();
   });
 });
